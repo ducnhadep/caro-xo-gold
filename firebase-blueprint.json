@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with ELO rank, game stats, and gold currency balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "elo": { "type": "integer" },
+        "rank": { "type": "string", "enum": ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master"] },
+        "gold": { "type": "integer" },
+        "winCount": { "type": "integer" },
+        "lossCount": { "type": "integer" },
+        "drawCount": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "lastLogin": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["userId", "displayName", "avatarUrl", "elo", "rank", "gold", "winCount", "lossCount", "drawCount", "streak"]
+    },
+    "QueueEntry": {
+      "title": "QueueEntry",
+      "description": "Represents an active player waiting in matchmaking queue.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "elo": { "type": "integer" },
+        "gold": { "type": "integer" },
+        "boardSize": { "type": "integer" },
+        "rule": { "type": "string" },
+        "doubleThree": { "type": "boolean" },
+        "overline": { "type": "boolean" },
+        "blockTwo": { "type": "boolean" },
+        "betAmount": { "type": "integer" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "ping": { "type": "integer" }
+      },
+      "required": ["userId", "displayName", "avatarUrl", "elo", "gold", "boardSize", "rule", "betAmount", "joinedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "An active or complete multiplayer game room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "boardSize": { "type": "integer" },
+        "betAmount": { "type": "integer" },
+        "rule": { "type": "string" },
+        "doubleThree": { "type": "boolean" },
+        "overline": { "type": "boolean" },
+        "blockTwo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["confirming", "playing", "finished", "abandoned", "timeout"] },
+        "playerX": { "type": "object" },
+        "playerO": { "type": "object" },
+        "turn": { "type": "string", "enum": ["X", "O"] },
+        "lastMoveAt": { "type": "string" },
+        "winnerId": { "type": "string" },
+        "winnerSide": { "type": "string" },
+        "winningLine": { "type": "array" },
+        "isDraw": { "type": "boolean" },
+        "hostId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["roomId", "boardSize", "betAmount", "rule", "status", "playerX", "playerO", "turn", "createdAt"]
+    },
+    "Move": {
+      "title": "Move",
+      "description": "A single move in a game room play-by-play.",
+      "type": "object",
+      "properties": {
+        "moveIndex": { "type": "integer" },
+        "r": { "type": "integer" },
+        "c": { "type": "integer" },
+        "player": { "type": "string", "enum": ["X", "O"] },
+        "playedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["moveIndex", "r", "c", "player", "playedBy", "createdAt"]
+    },
+    "GlobalChatMessage": {
+      "title": "GlobalChatMessage",
+      "description": "A global world chat message with anti-spam metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "rank": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "displayName", "avatarUrl", "rank", "message", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "An active horizontal challenge banner created by a player.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "creatorAvatar": { "type": "string" },
+        "creatorElo": { "type": "integer" },
+        "boardSize": { "type": "integer" },
+        "betAmount": { "type": "integer" },
+        "rule": { "type": "string" },
+        "doubleThree": { "type": "boolean" },
+        "overline": { "type": "boolean" },
+        "blockTwo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["waiting", "accepted", "cancelled"] },
+        "roomId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "creatorId", "creatorName", "creatorAvatar", "creatorElo", "boardSize", "betAmount", "rule", "status", "createdAt"]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "Heartbeat node tracking players active status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "status": { "type": "string", "enum": ["online", "offline", "in_queue", "in_game"] },
+        "lastHeartbeat": { "type": "string" }
+      },
+      "required": ["userId", "status", "lastHeartbeat"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "List of user profiles."
+    },
+    "matchmaking/{userId}": {
+      "schema": "QueueEntry",
+      "description": "Players currently queuing for multiplayer matches."
+    },
+    "rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Active multiplayer match records."
+    },
+    "rooms/{roomId}/moves/{moveId}": {
+      "schema": "Move",
+      "description": "Subcollection of moves executed in the room."
+    },
+    "chatGlobal/{messageId}": {
+      "schema": "GlobalChatMessage",
+      "description": "Global user-to-user chat room messages."
+    },
+    "challenges/{challengeId}": {
+      "schema": "Challenge",
+      "description": "Active invitations listed publicly."
+    },
+    "presence/{userId}": {
+      "schema": "Presence",
+      "description": "Real-time user heatbeat monitoring."
+    }
+  }
+}

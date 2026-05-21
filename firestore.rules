@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Catch-All Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Check if the user is an admin registered inside `/admins/{uid}`
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // 2. Users Collection Rules
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId)
+        && incoming().userId == userId
+        && incoming().displayName is string && incoming().displayName.size() <= 50
+        && incoming().avatarUrl is string && incoming().avatarUrl.size() <= 300
+        && incoming().elo == 1000
+        && incoming().rank == "Bronze"
+        && incoming().gold == 5000
+        && incoming().winCount == 0
+        && incoming().lossCount == 0
+        && incoming().drawCount == 0
+        && incoming().streak == 0
+        && incoming().role == "user";
+        
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin())
+        && incoming().userId == userId
+        && incoming().displayName is string && incoming().displayName.size() <= 50
+        && incoming().avatarUrl is string && incoming().avatarUrl.size() <= 300
+        && incoming().elo is int && incoming().elo >= 0
+        && incoming().rank is string
+        && incoming().gold is int && incoming().gold >= 0
+        && incoming().winCount is int
+        && incoming().lossCount is int
+        && incoming().drawCount is int
+        && incoming().streak is int
+        && (incoming().role == "user" || (existing().role == "admin" && incoming().role == "admin"));
+    }
+
+    // 3. Matchmaking / Queue Rules
+    match /matchmaking/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId);
+    }
+
+    // 4. Presence Rules
+    match /presence/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId);
+    }
+
+    // 5. Challenges Rules
+    match /challenges/{challengeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(challengeId)
+        && incoming().creatorId == request.auth.uid
+        && incoming().status == "waiting";
+      allow update: if isSignedIn()
+        && (incoming().status == "accepted" || incoming().status == "cancelled")
+        && (existing().creatorId == request.auth.uid || incoming().status == "accepted");
+      allow delete: if isSignedIn() && existing().creatorId == request.auth.uid;
+    }
+
+    // 6. Rooms Rules
+    match /rooms/{roomId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(roomId)
+        && (incoming().playerX.uid == request.auth.uid || incoming().playerO.uid == request.auth.uid)
+        && incoming().status == "confirming";
+        
+      allow update: if isSignedIn()
+        && (existing().playerX.uid == request.auth.uid || existing().playerO.uid == request.auth.uid || incoming().playerO.uid == request.auth.uid)
+        && (
+          // Action: Join game
+          (existing().status == "confirming" && incoming().status == "playing") ||
+          // Action: Play turn
+          (existing().status == "playing" && (incoming().status == "playing" || incoming().status == "finished" || incoming().status == "timeout" || incoming().status == "abandoned")) ||
+          // Action: Terminate / Forfeit / Update Confirmation
+          (incoming().status == "finished" || incoming().status == "abandoned" || incoming().status == "timeout" || incoming().status == "confirming")
+        );
+    }
+
+    // 7. Sub-collection: Room Moves Rules
+    match /rooms/{roomId}/moves/{moveId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(moveId)
+        && (
+          // Play only if match is active or spectating is not allowed to write
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.status == "playing"
+          && (get(/databases/$(database)/documents/rooms/$(roomId)).data.playerX.uid == request.auth.uid 
+              || get(/databases/$(database)/documents/rooms/$(roomId)).data.playerO.uid == request.auth.uid)
+        );
+    }
+
+    // 8. Global Chat Message Rules
+    match /chatGlobal/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(messageId)
+        && incoming().userId == request.auth.uid
+        && incoming().message is string && incoming().message.size() <= 200;
+      allow delete: if isAdmin();
+    }
+  }
+}

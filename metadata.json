@@ -1,0 +1,6 @@
+{
+  "name": "Caro XO Gold",
+  "description": "Premium online Gomoku/Caro game with elegant layout, professional matchmaking, real-time sync, customizable rules, and progressive levels of offline bot AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
